@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f2a1d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>우리의 크리스마스 네컷</title>
+<style>
+:root{--bg:#0f2a1d;--card:#163a29;--ink:#fff8ee;--muted:#cfe3d6;--accent:#e2483d;--gold:#f2c14e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+body{display:flex;flex-direction:column;min-height:100dvh}
+header{padding:calc(env(safe-area-inset-top) + 14px) 18px 8px;text-align:center}
+header h1{margin:0;font-size:20px;letter-spacing:-.3px}
+header p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+main{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 14px calc(env(safe-area-inset-bottom) + 16px);gap:12px}
+.screen{display:none;width:100%;max-width:480px;flex-direction:column;gap:12px;align-items:stretch}
+.screen.on{display:flex}
+.stage{position:relative;width:100%;aspect-ratio:3/4;border-radius:18px;overflow:hidden;background:#000}
+.stage.land{aspect-ratio:4/3}
+video{width:100%;height:100%;object-fit:cover;display:block}
+video.mirror{transform:scaleX(-1)}
+.count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:800;text-shadow:0 4px 24px rgba(0,0,0,.5);pointer-events:none}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+.flash.go{opacity:.9;transition:none}
+#ring{position:fixed;inset:0;background:#fffdf6;opacity:0;pointer-events:none;z-index:50;transition:opacity .4s}
+#ring.go{opacity:1;transition:none}
+.badge{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.45);padding:6px 10px;border-radius:999px;font-size:13px}
+.pose{position:absolute;left:0;right:0;bottom:12px;text-align:center;pointer-events:none}
+.pose span{display:inline-block;background:rgba(0,0,0,.5);padding:8px 14px;border-radius:999px;font-size:17px;font-weight:700}
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.thumbs div{aspect-ratio:3/4;border-radius:8px;background:#0b1f15 center/cover no-repeat;border:2px solid transparent;position:relative}
+.thumbs div.cur{border-color:var(--gold)}
+.thumbs div span{position:absolute;bottom:3px;right:5px;font-size:11px;opacity:.8}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+button,.btn{appearance:none;border:0;border-radius:14px;padding:14px 12px;font-size:16px;font-weight:700;background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--accent)}
+button:disabled{opacity:.45}
+.opts{display:flex;flex-direction:column;gap:12px;background:var(--card);border-radius:16px;padding:12px}
+.opt{display:flex;flex-direction:column;gap:6px}
+.opt label.t{font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips.scroll::-webkit-scrollbar{display:none}
+.chip{padding:8px 12px;border-radius:999px;background:#0b1f15;font-size:14px;border:1.5px solid transparent;white-space:nowrap;flex:none}
+.chip.on{border-color:var(--gold);color:var(--gold)}
+.sw{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none;font-size:11px;color:var(--muted);white-space:nowrap}
+.sw i{display:block;width:52px;height:68px;border-radius:10px;border:2px solid transparent;background-size:cover}
+.sw.on i{border-color:var(--gold)}
+.sw.on{color:var(--gold)}
+input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:0;background:#0b1f15;color:var(--ink);font-size:15px}
+.result{width:100%;display:flex;justify-content:center;position:sticky;top:0;z-index:2;background:var(--bg);padding:4px 0 8px}
+.result img{max-width:100%;max-height:52dvh;border-radius:6px;box-shadow:0 8px 30px rgba(0,0,0,.45)}
+.hint{font-size:12px;color:var(--muted);text-align:center;line-height:1.5}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="ring"></div>
+<header>
+  <h1>우리의 크리스마스 네컷</h1>
+  <p>네 번 찍으면 크리스마스 프레임에 담아 드려요</p>
+</header>
+<main>
+
+<!-- 1. 시작 -->
+<section class="screen on" id="s-start">
+  <div class="opts">
+    <div class="opt">
+      <label class="t">사진 배치</label>
+      <div class="chips" data-key="layout">
+        <span class="chip on" data-v="strip">세로 네컷</span>
+        <span class="chip" data-v="grid">2 x 2</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">타이머</label>
+      <div class="chips" data-key="timer">
+        <span class="chip on" data-v="3">3초</span>
+        <span class="chip" data-v="5">5초</span>
+        <span class="chip" data-v="10">10초</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">포즈 추천 (컷마다 다른 포즈를 띄워 줘요)</label>
+      <div class="chips" data-key="pose">
+        <span class="chip on" data-v="on">켜기</span>
+        <span class="chip" data-v="off">끄기</span>
+      </div>
+    </div>
+  </div>
+  <button class="main" id="b-cam">카메라로 찍기</button>
+  <label class="btn" style="text-align:center">앨범에서 4장 고르기<input id="f-pick" type="file" accept="image/*" multiple class="hide"></label>
+  <p class="hint">카메라는 처음 한 번 허용해 주세요.<br>휴대폰을 세워 두고 타이머로 찍으면 둘이 같이 나와요.<br>앞 카메라는 찍는 순간 화면이 하얗게 켜져 조명이 돼요.</p>
+</section>
+
+<!-- 2. 촬영 -->
+<section class="screen" id="s-shoot">
+  <div class="stage" id="stage">
+    <video id="v" playsinline muted autoplay class="mirror"></video>
+    <div class="badge" id="badge">1 / 4</div>
+    <div class="pose" id="pose"></div>
+    <div class="count" id="count"></div>
+    <div class="flash" id="flash"></div>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="row">
+    <button id="b-flip">카메라 전환</button>
+    <button class="main" id="b-shoot">촬영 시작</button>
+  </div>
+  <p class="hint">한 장을 다시 찍으려면 아래 칸을 눌러 고른 뒤 촬영을 누르세요.</p>
+  <button id="b-next" class="hide main">프레임 꾸미기</button>
+</section>
+
+<!-- 3. 꾸미기 -->
+<section class="screen" id="s-edit">
+  <div class="result"><img id="out" alt="완성 네컷"></div>
+  <div class="opts">
+    <div class="opt">
+      <label class="t">프레임</label>
+      <div class="chips scroll" data-key="theme" id="theme-box"></div>
+    </div>
+    <div class="opt">
+      <label class="t">필터</label>
+      <div class="chips scroll" data-key="filter">
+        <span class="chip on" data-v="none">원본</span>
+        <span class="chip" data-v="soft">뽀얗게</span>
+        <span class="chip" data-v="digicam">Y2K 디카</span>
+        <span class="chip" data-v="film">필름</span>
+        <span class="chip" data-v="mono">흑백 부스</span>
+        <span class="chip" data-v="warm">트리 조명</span>
+        <span class="chip" data-v="cool">겨울 쿨톤</span>
+        <span class="chip" data-v="pinky">발그레</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">사진 위 날짜 도장 (디카 느낌)</label>
+      <div class="chips" data-key="stamp">
+        <span class="chip on" data-v="off">끄기</span>
+        <span class="chip" data-v="on">켜기</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">배경 장식</label>
+      <div class="chips scroll" data-key="deco">
+        <span class="chip on" data-v="snow">눈송이</span>
+        <span class="chip" data-v="star">별</span>
+        <span class="chip" data-v="sparkle">반짝이</span>
+        <span class="chip" data-v="heart">하트</span>
+        <span class="chip" data-v="none">없음</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">사진 모서리 스티커</label>
+      <div class="chips" data-key="sticker">
+        <span class="chip on" data-v="bow">리본</span>
+        <span class="chip" data-v="holly">호랑가시</span>
+        <span class="chip" data-v="heart">하트</span>
+        <span class="chip" data-v="none">없음</span>
+      </div>
+    </div>
+    <div class="opt">
+      <label class="t">아래 문구</label>
+      <div class="chips scroll" id="msg-box">
+        <span class="chip" data-m="Merry Christmas">Merry Christmas</span>
+        <span class="chip" data-m="Our First Christmas">Our First Christmas</span>
+        <span class="chip" data-m="Holly Jolly">Holly Jolly</span>
+        <span class="chip" data-m="메리 크리스마스">메리 크리스마스</span>
+        <span class="chip" data-m="All I Want for Christmas is You">All I Want for Christmas</span>
+      </div>
+      <input type="text" id="t-msg" maxlength="32" value="Merry Christmas">
+    </div>
+    <div class="opt">
+      <label class="t">우리 이름 (예: 나 ♥ 너)</label>
+      <input type="text" id="t-names" maxlength="24" placeholder="비워 두면 날짜만">
+    </div>
+  </div>
+  <div class="row">
+    <button id="b-again">다시 찍기</button>
+    <button class="main" id="b-save">저장하기</button>
+  </div>
+  <p class="hint">아이폰은 저장하기 뒤 '이미지 저장'을 누르면 사진 앱에 들어가요.</p>
+</section>
+
+</main>
+<canvas id="c" class="hide"></canvas>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const state = { layout:'strip', timer:3, pose:'on', theme:'red', filter:'none', stamp:'off', deco:'snow', sticker:'bow' };
+const shots = [null,null,null,null];
+let shotsVer = 0, cur = 0, facing = 'user', stream = null, busy = false;
+
+// 프레임 정의. pat: 바탕 무늬, panel: 무늬 위 글씨가 안 읽힐 때 아래 문구 받침
+const THEMES = {
+  red:    { name:'레드 리본',   pat:'grad',   bg:'#b3262c', bg2:'#8e1c22', ink:'#fff6ea', accent:'#f2c14e', soft:'rgba(255,255,255,.85)' },
+  green:  { name:'트리 그린',   pat:'grad',   bg:'#1d5a3c', bg2:'#14432c', ink:'#fff6ea', accent:'#e2483d', soft:'rgba(255,255,255,.85)' },
+  plaid:  { name:'타탄 체크',   pat:'plaid',  bg:'#a3222b', bg2:'#7d1a21', ink:'#fff6ea', accent:'#f2c14e', soft:'rgba(255,255,255,.7)', panel:'rgba(25,45,32,.92)' },
+  lights: { name:'꼬마전구',    pat:'lights', bg:'#12301f', bg2:'#0a1d13', ink:'#fff6ea', accent:'#f2c14e', soft:'rgba(255,255,255,.5)' },
+  snowy:  { name:'눈 쌓인 밤',  pat:'snowy',  bg:'#1b2a4a', bg2:'#3d5a8a', ink:'#1b2a4a', accent:'#e2483d', soft:'rgba(255,255,255,.85)' },
+  film:   { name:'필름',        pat:'film',   bg:'#151515', bg2:'#151515', ink:'#f4efe6', accent:'#e2483d', soft:'rgba(255,255,255,.3)' },
+  candy:  { name:'캔디케인',    pat:'candy',  bg:'#fffaf2', bg2:'#d7263d', ink:'#b3262c', accent:'#1d5a3c', soft:'rgba(255,255,255,.9)', panel:'#fffaf2' },
+  ginger: { name:'진저브레드',  pat:'ginger', bg:'#9a6640', bg2:'#7a4e30', ink:'#fff6ea', accent:'#e2483d', soft:'rgba(255,255,255,.7)' },
+  kraft:  { name:'크라프트',    pat:'kraft',  bg:'#cfae84', bg2:'#bf9a6c', ink:'#3d2b1f', accent:'#b3262c', soft:'rgba(61,43,31,.4)' },
+  snow:   { name:'화이트',      pat:'grad',   bg:'#f7f4ee', bg2:'#e9e3d7', ink:'#2b3a33', accent:'#c0392b', soft:'rgba(120,150,170,.55)' },
+  night:  { name:'홀리 나이트', pat:'grad',   bg:'#16213e', bg2:'#0e1630', ink:'#fdf3d8', accent:'#f2c14e', soft:'rgba(255,255,255,.8)' },
+  pink:   { name:'핑크 캔디',   pat:'grad',   bg:'#f6c9d4', bg2:'#eeb2c1', ink:'#5a2333', accent:'#d6336c', soft:'rgba(255,255,255,.9)' },
+};
+
+// 필터는 픽셀을 직접 계산(아이폰 사파리에서도 똑같이 나오게)
+const FILTERS = {
+  none:    {},
+  soft:    { bright:1.07, contrast:.9, sat:.92, bloom:.32, fade:10 },
+  digicam: { bright:1.06, contrast:1.14, sat:1.15, warm:6, grain:10, bloom:.12, vignette:.18 },
+  film:    { contrast:1.04, sat:.82, warm:9, fade:20, grain:18, vignette:.32 },
+  mono:    { gray:true, contrast:1.22, grain:14, vignette:.25 },
+  warm:    { bright:1.03, sat:1.12, warm:20, vignette:.28, bloom:.15 },
+  cool:    { bright:1.06, sat:.88, warm:-14, fade:8 },
+  pinky:   { bright:1.06, sat:1.05, warm:4, pink:12, bloom:.22, contrast:.95 },
+};
+
+const POSES = [
+  ['손하트', '볼 맞대기', '서로 바라보기', '마음껏 장난'],
+  ['브이', '이마 맞대기', '놀란 표정', '볼 콕 찌르기'],
+  ['둘이 반쪽씩 큰 하트', '윙크', '선물 주는 척', '꽉 안기'],
+  ['정면 미소', '어깨 기대기', '입으로 하트 바람', '산타처럼 호호호'],
+];
+let poseSet = POSES[0];
+
+// ---------- 그리기 도구 ----------
+function roundRect(x, X, Y, W, H, r){ x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); }
+function rng(seed){ return () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
+function flake(x, cx, cy, r, color){
+  x.save(); x.translate(cx, cy); x.strokeStyle = color; x.lineWidth = Math.max(2, r / 6); x.lineCap = 'round';
+  for (let k = 0; k < 6; k++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r);
+    x.moveTo(0, -r * .55); x.lineTo(r * .22, -r * .75); x.moveTo(0, -r * .55); x.lineTo(-r * .22, -r * .75); x.stroke(); }
+  x.restore();
+}
+function star(x, cx, cy, r, color){
+  x.save(); x.translate(cx, cy); x.fillStyle = color; x.beginPath();
+  for (let k = 0; k < 10; k++) { const a = Math.PI / 5 * k - Math.PI / 2, rr = k % 2 ? r * .45 : r; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+  x.closePath(); x.fill(); x.restore();
+}
+function sparkle(x, cx, cy, r, color){
+  x.save(); x.translate(cx, cy); x.fillStyle = color; x.beginPath();
+  x.moveTo(0, -r); x.quadraticCurveTo(0, 0, r, 0); x.quadraticCurveTo(0, 0, 0, r); x.quadraticCurveTo(0, 0, -r, 0); x.quadraticCurveTo(0, 0, 0, -r);
+  x.fill(); x.restore();
+}
+function heart(x, cx, cy, r, color){
+  x.save(); x.translate(cx, cy); x.fillStyle = color; x.beginPath();
+  x.moveTo(0, r * .6);
+  x.bezierCurveTo(-r * 1.2, -r * .1, -r * .55, -r * 1.0, 0, -r * .4);
+  x.bezierCurveTo(r * .55, -r * 1.0, r * 1.2, -r * .1, 0, r * .6);
+  x.closePath(); x.fill(); x.restore();
+}
+function bow(x, cx, cy, s, color, knot){
+  x.save(); x.translate(cx, cy); x.fillStyle = color;
+  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 8; x.shadowOffsetY = 3;
+  x.beginPath(); x.ellipse(-s * .55, 0, s * .55, s * .32, -.35, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.ellipse(s * .55, 0, s * .55, s * .32, .35, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.moveTo(-s * .1, s * .1); x.lineTo(-s * .45, s * .95); x.lineTo(-s * .15, s * .85); x.lineTo(0, s * .15); x.fill();
+  x.beginPath(); x.moveTo(s * .1, s * .1); x.lineTo(s * .45, s * .95); x.lineTo(s * .15, s * .85); x.lineTo(0, s * .15); x.fill();
+  x.shadowColor = 'transparent';
+  x.fillStyle = knot; x.beginPath(); x.arc(0, 0, s * .2, 0, Math.PI * 2); x.fill();
+  x.restore();
+}
+function holly(x, cx, cy, s){
+  x.save(); x.translate(cx, cy);
+  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 8; x.shadowOffsetY = 3;
+  [[-1, -.45], [1, .45]].forEach(([side, rot]) => {
+    x.save(); x.rotate(rot); x.translate(side * s * .45, 0); x.fillStyle = '#2f7d4a';
+    const L = s * .9, Wd = s * .3; x.beginPath(); x.moveTo(-L / 2, 0);
+    for (let k = 1; k <= 4; k++) { const px = -L / 2 + L * k / 4; x.quadraticCurveTo(px - L / 8, -Wd * 1.25, px, k === 4 ? 0 : -Wd * .7); }
+    for (let k = 3; k >= 0; k--) { const px = -L / 2 + L * k / 4; x.quadraticCurveTo(px + L / 8, Wd * 1.25, px, k === 0 ? 0 : Wd * .7); }
+    x.closePath(); x.fill();
+    x.strokeStyle = 'rgba(255,255,255,.25)'; x.lineWidth = 2; x.beginPath(); x.moveTo(-L / 2, 0); x.lineTo(L / 2, 0); x.stroke();
+    x.restore();
+  });
+  x.shadowColor = 'transparent';
+  [[-.13, -.06], [.13, -.06], [0, .14]].forEach(([dx, dy]) => {
+    x.fillStyle = '#d7263d'; x.beginPath(); x.arc(dx * s, dy * s, s * .14, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(255,255,255,.6)'; x.beginPath(); x.arc(dx * s - s * .04, dy * s - s * .04, s * .04, 0, Math.PI * 2); x.fill();
+  });
+  x.restore();
+}
+
+// ---------- 바탕 무늬 ----------
+function drawBg(x, W, H, T, footY, k){
+  k = k || W / 1000;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, T.bg); g.addColorStop(1, T.bg2);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  const R = rng(3), M = Math.max(W, H);
+  switch (T.pat) {
+    case 'plaid': {
+      const step = 160 * k;
+      x.globalAlpha = .45; x.fillStyle = '#1d4a30';
+      for (let p = -step; p < M + step; p += step) { x.fillRect(p, 0, 56 * k, H); x.fillRect(0, p, W, 56 * k); }
+      x.globalAlpha = .35; x.fillStyle = '#0d1f14';
+      for (let p = -step; p < M + step; p += step) { x.fillRect(p + 18 * k, 0, 20 * k, H); x.fillRect(0, p + 18 * k, W, 20 * k); }
+      x.globalAlpha = .55; x.fillStyle = '#f2c14e';
+      for (let p = -step; p < M + step; p += step) { x.fillRect(p + 100 * k, 0, 4 * k, H); x.fillRect(0, p + 100 * k, W, 4 * k); }
+      x.globalAlpha = 1; break;
+    }
+    case 'candy': {
+      x.save(); x.fillStyle = T.bg2; x.translate(W / 2, H / 2); x.rotate(-Math.PI / 4);
+      const L = Math.hypot(W, H), sw = 46 * k;
+      for (let p = -L; p < L; p += sw * 2) x.fillRect(p, -L, sw, L * 2);
+      x.restore(); break;
+    }
+    case 'film': {
+      x.fillStyle = 'rgba(244,239,230,.92)';
+      const hw = 24 * k, hh = 32 * k, gap = 58 * k;
+      for (let y = 20 * k; y < H - hh; y += gap) { roundRect(x, 16 * k, y, hw, hh, 5 * k); x.fill(); roundRect(x, W - 16 * k - hw, y, hw, hh, 5 * k); x.fill(); }
+      break;
+    }
+    case 'lights': {
+      const cols = ['#ff5a5a', '#ffd25a', '#5ad1ff', '#7dff8a', '#ff8ad8'];
+      const edge = 30 * k, per = (W + H) * 2, stepL = 64 * k, path = [];
+      for (let t = 0; t < per; t += stepL) {
+        let px, py;
+        if (t < W) { px = t; py = edge; }
+        else if (t < W + H) { px = W - edge; py = t - W; }
+        else if (t < W * 2 + H) { px = W - (t - W - H); py = H - edge; }
+        else { px = edge; py = H - (t - W * 2 - H); }
+        path.push([px + Math.sin(t / (40 * k)) * 6 * k, py + Math.cos(t / (40 * k)) * 6 * k]);
+      }
+      x.strokeStyle = 'rgba(20,14,8,.85)'; x.lineWidth = 3 * k; x.beginPath(); path.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.stroke();
+      path.forEach(([a, b], i) => {
+        const c = cols[i % cols.length];
+        const gl = x.createRadialGradient(a, b, 0, a, b, 28 * k); gl.addColorStop(0, c); gl.addColorStop(1, 'rgba(0,0,0,0)');
+        x.globalAlpha = .55; x.fillStyle = gl; x.beginPath(); x.arc(a, b, 28 * k, 0, Math.PI * 2); x.fill();
+        x.globalAlpha = 1; x.fillStyle = c; x.beginPath(); x.ellipse(a, b, 7 * k, 10 * k, 0, 0, Math.PI * 2); x.fill();
+      });
+      break;
+    }
+    case 'snowy': {
+      const top = footY - 20 * k;
+      x.fillStyle = '#f5f8fc'; x.beginPath(); x.moveTo(0, H); x.lineTo(0, top + 30 * k);
+      for (let px = 0; px < W; px += W / 6) x.quadraticCurveTo(px + W / 12, top - 30 * k * (R() + .3), px + W / 6, top + 20 * k * R());
+      x.lineTo(W, H); x.closePath(); x.fill();
+      x.fillStyle = 'rgba(180,200,225,.5)'; x.fillRect(0, H - 14 * k, W, 14 * k);
+      [[.08, 1], [.92, .8]].forEach(([fx, sc]) => {
+        const tx = W * fx, ty = top + 50 * k, s = 70 * k * sc;
+        x.fillStyle = '#1d5a3c';
+        for (let j = 0; j < 3; j++) { x.beginPath(); x.moveTo(tx, ty - s * (1.2 - j * .35)); x.lineTo(tx - s * (.45 + j * .12), ty - s * (.5 - j * .35)); x.lineTo(tx + s * (.45 + j * .12), ty - s * (.5 - j * .35)); x.closePath(); x.fill(); }
+        star(x, tx, ty - s * 1.25, 10 * k * sc, '#f2c14e');
+      });
+      break;
+    }
+    case 'ginger': {
+      x.strokeStyle = '#fffaf2'; x.lineWidth = 7 * k; x.lineCap = 'round';
+      const inset = 24 * k, amp = 9 * k, wl = 36 * k;
+      const wave = (x0, y0, x1, y1) => { const L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(L / wl)), ux = (x1 - x0) / L, uy = (y1 - y0) / L; x.beginPath(); x.moveTo(x0, y0); for (let j = 1; j <= n; j++) { const t = L * j / n, tm = L * (j - .5) / n, s = j % 2 ? 1 : -1; x.quadraticCurveTo(x0 + ux * tm - uy * amp * s * 2, y0 + uy * tm + ux * amp * s * 2, x0 + ux * t, y0 + uy * t); } x.stroke(); };
+      wave(inset, inset, W - inset, inset); wave(W - inset, inset, W - inset, H - inset); wave(W - inset, H - inset, inset, H - inset); wave(inset, H - inset, inset, inset);
+      x.fillStyle = 'rgba(255,255,255,.08)';
+      for (let j = 0; j < 40; j++) { x.beginPath(); x.arc(R() * W, R() * H, (4 + R() * 8) * k, 0, Math.PI * 2); x.fill(); }
+      break;
+    }
+    case 'kraft': {
+      const n = Math.round(W * H / 900);
+      for (let j = 0; j < n; j++) { x.fillStyle = R() > .5 ? 'rgba(90,60,30,.12)' : 'rgba(255,240,215,.15)'; x.fillRect(R() * W, R() * H, (1 + R() * 3) * k, (1 + R() * 3) * k); }
+      x.strokeStyle = 'rgba(61,43,31,.5)'; x.lineWidth = 2 * k; x.setLineDash([10 * k, 8 * k]);
+      roundRect(x, 20 * k, 20 * k, W - 40 * k, H - 40 * k, 14 * k); x.stroke(); x.setLineDash([]);
+      break;
+    }
+  }
+}
+
+// ---------- 프레임 견본 ----------
+(function buildSwatches(){
+  const box = $('theme-box');
+  Object.entries(THEMES).forEach(([key, T]) => {
+    const s = document.createElement('span'); s.className = 'sw' + (key === state.theme ? ' on' : ''); s.dataset.v = key;
+    const cv = document.createElement('canvas'); cv.width = 104; cv.height = 136;
+    const x = cv.getContext('2d'); drawBg(x, 104, 136, T, 112, .16);
+    x.fillStyle = T.pat === 'film' ? '#cfcfcf' : '#fff';
+    [0,1,2].forEach(j => { roundRect(x, 16, 10 + j * 33, 72, 28, 4); x.fill(); });
+    const ic = document.createElement('i'); ic.style.backgroundImage = 'url(' + cv.toDataURL() + ')';
+    s.appendChild(ic); s.appendChild(document.createTextNode(T.name)); box.appendChild(s);
+  });
+})();
+
+// ---------- 고르기 동작 ----------
+document.querySelectorAll('.chips[data-key]').forEach(box => {
+  box.addEventListener('click', e => {
+    const c = e.target.closest('.chip,.sw'); if (!c) return;
+    box.querySelectorAll('.chip,.sw').forEach(el => el.classList.toggle('on', el === c));
+    const k = box.dataset.key, v = c.dataset.v;
+    state[k] = k === 'timer' ? +v : v;
+    if (k === 'layout') $('stage').classList.toggle('land', v === 'strip');
+    if ($('s-edit').classList.contains('on')) render();
+  });
+});
+$('msg-box').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('t-msg').value = c.dataset.m; render(); });
+let tmr; ['t-msg','t-names'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(tmr); tmr = setTimeout(render, 250); }));
+
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id)); window.scrollTo(0,0); }
+
+// ---------- 카메라 ----------
+async function startCam(){
+  stopCam();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:facing, width:{ideal:1920}, height:{ideal:1440} }, audio:false });
+  } catch(err) {
+    alert('카메라를 열 수 없어요. 브라우저 설정에서 카메라를 허용하거나, 앨범에서 고르기를 써 주세요.\n(' + err.name + ')');
+    show('s-start'); return false;
+  }
+  const v = $('v'); v.srcObject = stream; v.classList.toggle('mirror', facing === 'user');
+  await v.play().catch(()=>{});
+  return true;
+}
+function stopCam(){ if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+
+$('b-cam').onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { alert('이 브라우저는 카메라를 지원하지 않아요. 사파리나 크롬으로 열어 주세요.'); return; }
+  poseSet = POSES[Math.floor(Math.random() * POSES.length)];
+  $('stage').classList.toggle('land', state.layout === 'strip');
+  show('s-shoot'); drawThumbs(); showPose();
+  await startCam();
+};
+$('b-flip').onclick = async () => { if (busy) return; facing = facing === 'user' ? 'environment' : 'user'; await startCam(); };
+function showPose(){ $('pose').innerHTML = state.pose === 'on' ? '<span>' + poseSet[cur] + '</span>' : ''; }
+
+let ac;
+function beep(f, d){ try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.15, ac.currentTime); g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + d); o.start(); o.stop(ac.currentTime + d); } catch(e){} }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function countdown(n){ const el = $('count'); for (let i = n; i > 0; i--) { el.textContent = i; beep(880, .08); await sleep(1000); } el.textContent = ''; }
+
+async function grab(){
+  const v = $('v'); const w = v.videoWidth, h = v.videoHeight; if (!w) return null;
+  const ring = $('ring');
+  if (facing === 'user') { ring.classList.add('go'); await sleep(150); }   // 화면 조명
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d');
+  if (facing === 'user') { x.translate(w, 0); x.scale(-1, 1); }
+  x.drawImage(v, 0, 0, w, h);
+  ring.classList.remove('go');
+  const f = $('flash'); f.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('go')));
+  beep(1400, .12);
+  return cv;
+}
+
+$('b-shoot').onclick = async () => {
+  if (busy) return; busy = true; $('b-shoot').disabled = true; $('b-flip').disabled = true;
+  const order = shots.every(s => !s) ? [0,1,2,3] : [cur];
+  for (const i of order) {
+    cur = i; drawThumbs(); showPose(); $('badge').textContent = (i + 1) + ' / 4';
+    await countdown(state.timer);
+    const g = await grab(); if (g) { shots[i] = g; shotsVer++; }
+    drawThumbs(); await sleep(700);
+  }
+  busy = false; $('b-shoot').disabled = false; $('b-flip').disabled = false;
+  const empty = shots.findIndex(s => !s);
+  if (empty >= 0) { cur = empty; $('b-shoot').textContent = '남은 칸 찍기'; drawThumbs(); showPose(); }
+  else { $('b-shoot').textContent = '고른 칸 다시 찍기'; $('b-next').classList.remove('hide'); }
+};
+
+function drawThumbs(){
+  const box = $('thumbs'); box.innerHTML = '';
+  shots.forEach((s, i) => {
+    const d = document.createElement('div');
+    if (s) d.style.backgroundImage = 'url(' + s.toDataURL('image/jpeg', .5) + ')';
+    if (i === cur) d.className = 'cur';
+    d.innerHTML = '<span>' + (i + 1) + '</span>';
+    d.onclick = () => { if (busy) return; cur = i; $('badge').textContent = (i + 1) + ' / 4'; drawThumbs(); showPose(); };
+    box.appendChild(d);
+  });
+}
+
+$('b-next').onclick = () => { stopCam(); show('s-edit'); render(); };
+$('b-again').onclick = async () => { show('s-shoot'); drawThumbs(); showPose(); await startCam(); };
+
+$('f-pick').onchange = async e => {
+  const files = [...e.target.files].slice(0, 4);
+  if (!files.length) return;
+  if (files.length < 4) alert('4장을 골라 주세요. 모자란 칸은 같은 사진으로 채울게요.');
+  for (let i = 0; i < 4; i++) shots[i] = await fileToCanvas(files[i % files.length]);
+  shotsVer++; e.target.value = '';
+  show('s-edit'); render();
+};
+function fileToCanvas(file){
+  return new Promise(res => {
+    const img = new Image();
+    img.onload = () => { const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext('2d').drawImage(img, 0, 0); URL.revokeObjectURL(img.src); res(cv); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ---------- 필터(픽셀 계산) ----------
+const cellCache = new Map();
+function filtered(i, dw, dh){
+  const key = [shotsVer, i, dw, dh, state.filter].join('|');
+  if (cellCache.has(key)) return cellCache.get(key);
+  const src = shots[i], cv = document.createElement('canvas'); cv.width = dw; cv.height = dh;
+  const x = cv.getContext('2d');
+  const s = Math.max(dw / src.width, dh / src.height), cw = dw / s, ch = dh / s;
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch, 0, 0, dw, dh);
+  applyFilter(x, dw, dh, FILTERS[state.filter] || {});
+  if (cellCache.size > 24) cellCache.clear();
+  cellCache.set(key, cv);
+  return cv;
+}
+function applyFilter(x, w, h, f){
+  if (!Object.keys(f).length) return;
+  if (f.bloom) {
+    const s = document.createElement('canvas'); s.width = Math.max(1, w / 12 | 0); s.height = Math.max(1, h / 12 | 0);
+    s.getContext('2d').drawImage(x.canvas, 0, 0, s.width, s.height);
+    x.save(); x.globalAlpha = f.bloom; x.globalCompositeOperation = 'screen'; x.imageSmoothingQuality = 'high'; x.drawImage(s, 0, 0, w, h); x.restore();
+  }
+  const id = x.getImageData(0, 0, w, h), d = id.data;
+  const br = f.bright || 1, ct = f.contrast || 1, sat = f.sat == null ? 1 : f.sat, warm = f.warm || 0, fade = f.fade || 0, grain = f.grain || 0, pink = f.pink || 0, gray = !!f.gray;
+  const fk = 1 - fade / 255;
+  for (let p = 0; p < d.length; p += 4) {
+    let r = d[p] * br, g = d[p + 1] * br, b = d[p + 2] * br;
+    r = (r - 128) * ct + 128; g = (g - 128) * ct + 128; b = (b - 128) * ct + 128;
+    const l = .299 * r + .587 * g + .114 * b;
+    if (gray) { r = g = b = l; }
+    else { r = l + (r - l) * sat + warm + pink; g = l + (g - l) * sat + warm * .25 - pink * .3; b = l + (b - l) * sat - warm + pink * .4; }
+    if (fade) { r = fade + r * fk; g = fade + g * fk; b = fade + b * fk; }
+    if (grain) { const n = (Math.random() - .5) * grain * 2; r += n; g += n; b += n; }
+    d[p] = r; d[p + 1] = g; d[p + 2] = b;
+  }
+  x.putImageData(id, 0, 0);
+  if (f.vignette) {
+    const gr = x.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .35, w / 2, h / 2, Math.hypot(w, h) / 2);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + f.vignette + ')');
+    x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  }
+}
+
+function dateStamp(x, dx, dy, dw, dh){
+  const d = new Date(), yy = String(d.getFullYear()).slice(2), mm = String(d.getMonth() + 1).padStart(2, ' '), dd = String(d.getDate()).padStart(2, ' ');
+  const t = "'" + yy + ' ' + mm + ' ' + dd, fs = Math.round(Math.min(dw, dh) * .075);
+  x.save(); x.font = '700 ' + fs + 'px "Courier New", ui-monospace, monospace'; x.textAlign = 'right'; x.textBaseline = 'bottom';
+  x.shadowColor = 'rgba(255,120,30,.9)'; x.shadowBlur = fs * .35; x.fillStyle = '#ff9a3c';
+  x.fillText(t, dx + dw - fs * .7, dy + dh - fs * .5); x.restore();
+}
+
+function fitFont(x, t, max, size, tpl){ let s = size; while (s > 26) { x.font = tpl.replace('{s}', s); if (x.measureText(t).width <= max) return s; s -= 4; } x.font = tpl.replace('{s}', s); return s; }
+
+// ---------- 완성본 그리기 ----------
+function render(){
+  if (shots.some(s => !s)) return;
+  const T = THEMES[state.theme];
+  const cv = $('c'), x = cv.getContext('2d');
+  let W, H, cells, footY;
+  if (state.layout === 'strip') {
+    W = 1000; H = 3150; const m = 70, gap = 30, pw = W - m * 2, ph = Math.round(pw * 3 / 4);
+    cells = [0,1,2,3].map(i => [m, m + i * (ph + gap), pw, ph]);
+    footY = m + 4 * ph + 3 * gap;
+  } else {
+    W = 1200; H = 1800; const m = 64, gap = 28, pw = Math.round((W - m * 2 - gap) / 2), ph = Math.round(pw * 4 / 3);
+    cells = [0,1,2,3].map(i => [m + (i % 2) * (pw + gap), m + Math.floor(i / 2) * (ph + gap), pw, ph]);
+    footY = m + 2 * ph + gap;
+  }
+  cv.width = W; cv.height = H;
+  drawBg(x, W, H, T, footY);
+
+  // 배경 장식(문구 자리는 비움)
+  const R = rng(state.layout === 'strip' ? 7 : 11);
+  if (state.deco !== 'none') {
+    const n = state.layout === 'strip' ? 70 : 60;
+    for (let i = 0; i < n; i++) {
+      const cx = R() * W, cy = R() * H, r = 6 + R() * 16;
+      if (cy > footY - 10 && cx > W * .12 && cx < W * .88) continue;
+      if (state.deco === 'snow') flake(x, cx, cy, r, T.soft);
+      else if (state.deco === 'star') star(x, cx, cy, r * .9, T.soft);
+      else if (state.deco === 'sparkle') sparkle(x, cx, cy, r * 1.1, T.soft);
+      else heart(x, cx, cy, r * .9, T.soft);
+    }
+  }
+
+  // 사진
+  const film = T.pat === 'film', rad = film ? 4 : (state.layout === 'strip' ? 14 : 18);
+  cells.forEach(([dx, dy, dw, dh], i) => {
+    if (!film) {
+      x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 18; x.shadowOffsetY = 6;
+      x.fillStyle = '#fff'; roundRect(x, dx - 7, dy - 7, dw + 14, dh + 14, rad + 5); x.fill(); x.restore();
+    }
+    x.save(); roundRect(x, dx, dy, dw, dh, rad); x.clip();
+    x.drawImage(filtered(i, dw, dh), dx, dy);
+    if (state.stamp === 'on') dateStamp(x, dx, dy, dw, dh);
+    x.restore();
+  });
+
+  // 모서리 스티커
+  const [fx, fy, fw] = cells[0], ss = state.layout === 'strip' ? 70 : 60;
+  if (state.sticker === 'bow') bow(x, fx + fw - 30, fy + 10, ss, T.pat === 'candy' ? '#1d5a3c' : T.accent, T.pat === 'candy' ? '#fffaf2' : T.ink);
+  else if (state.sticker === 'holly') holly(x, fx + fw - 44, fy + 18, ss * 1.15);
+  else if (state.sticker === 'heart') { const [lx, ly, lw, lh] = cells[3]; heart(x, lx + lw - 50, ly + lh - 36, ss * .8, '#e2483d'); heart(x, lx + lw - 110, ly + lh - 80, ss * .48, '#ff8fab'); }
+
+  // 아래 문구
+  const msg = $('t-msg').value.trim() || 'Merry Christmas';
+  const names = $('t-names').value.trim();
+  const d = new Date(); const date = d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate();
+  const footH = H - footY;
+  if (T.panel) { x.fillStyle = T.panel; roundRect(x, 56, footY + 24, W - 112, footH - 56, 24); x.fill(); }
+  x.fillStyle = T.ink; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const hangul = /[가-힣]/.test(msg);
+  const big = state.layout === 'strip' ? 82 : 78;
+  const tpl = hangul ? '800 {s}px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif' : 'italic 700 {s}px Georgia, "Times New Roman", serif';
+  fitFont(x, msg, W - 180, hangul ? Math.round(big * .85) : big, tpl);
+  x.fillText(msg, W / 2, footY + footH * .44);
+  x.font = '600 ' + Math.round(big * .42) + 'px -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+  x.globalAlpha = .85; x.fillText(names ? names + '   ' + date : date, W / 2, footY + footH * .72); x.globalAlpha = 1;
+  star(x, W / 2, footY + footH * .17, 16, T.accent);
+  $('out').src = cv.toDataURL('image/jpeg', .88);
+}
+
+$('b-save').onclick = () => {
+  $('c').toBlob(async blob => {
+    const name = 'christmas-4cut-' + Date.now() + '.jpg';
+    const file = new File([blob], name, { type:'image/jpeg' });
+    if (navigator.canShare && navigator.canShare({ files:[file] })) {
+      try { await navigator.share({ files:[file], title:'우리의 크리스마스 네컷' }); return; } catch(e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/jpeg', .92);
+};
+
+document.addEventListener('visibilitychange', () => { if (document.hidden) stopCam(); else if ($('s-shoot').classList.contains('on')) startCam(); });
+})();
+</script>
+</body>
+</html>
