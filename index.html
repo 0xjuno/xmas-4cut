@@ -142,7 +142,15 @@ input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:1px soli
 .posegrid img{width:100%;display:block}
 .posegrid p{margin:4px 0 0;font-size:12px;line-height:1.35}
 .posegrid p span{display:block;font-family:"Pinyon Script",cursive;font-size:20px}
+.laygrid{width:100%;max-width:460px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.lay{appearance:none;border:1.5px solid rgba(232,194,122,.3);background:rgba(30,4,8,.72);border-radius:14px;padding:10px 6px 8px;color:#fff3e0;font:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.lay.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold);background:rgba(70,10,20,.9)}
+.lay span.pv{height:120px;display:flex;align-items:center;justify-content:center}
+.lay img{max-height:120px;max-width:100%;box-shadow:0 3px 8px rgba(0,0,0,.45)}
+.lay b{font-size:13.5px}
+.lay small{font-size:11px;color:var(--gold)}
 @media (min-width:700px){
+  .laygrid{max-width:640px!important}
   .topbar,.pill.wide,.btnrow,.posebar,.monitor,.tiles,.pickgrid,.viewwrap,.tabs,.panel{max-width:640px!important}
   .cabinet{width:min(80vw,560px)}
   .stage{min-height:420px}
@@ -178,6 +186,28 @@ input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:1px soli
 </section>
 
 <!-- 2. 부스 안 -->
+<section class="screen" id="s-frame">
+  <div class="topbar"><button class="icon-btn t-music">캐럴 켜기</button><button class="icon-btn t-sound">효과음 끄기</button></div>
+  <h2 class="title script">choose your frame</h2>
+  <p class="sub">먼저 프레임을 골라 주세요. 고른 칸 모양 그대로 카메라 화면이 맞춰져요.</p>
+  <div class="laygrid" id="laygrid"></div>
+  <div class="panel on" style="gap:8px">
+    <label class="t">프레임 색</label>
+    <div class="chips" data-key="frame" id="frame-box2"></div>
+    <label class="t">우리가 그린 프레임</label>
+    <div class="btnrow" style="justify-content:flex-start">
+      <label class="pill">그림 올리기<input type="file" id="f-frame2" accept="image/*" hidden></label>
+      <button class="pill" id="b-tpl2">빈 프레임 받기</button>
+    </div>
+    <p class="hint frame-msg" style="text-align:left;max-width:none">아이패드로 그린 프레임을 올리면 크기를 보고 맞는 배치를 알아서 골라요.</p>
+  </div>
+  <button class="pill main wide" id="b-go">이 프레임으로 찍기</button>
+  <div class="btnrow">
+    <button class="pill" id="b-frame-out">부스 밖으로</button>
+    <label class="pill">찍지 않고 사진 올리기<input type="file" id="f-frame-photos" accept="image/*" multiple hidden></label>
+  </div>
+</section>
+
 <section class="screen" id="s-booth">
   <div class="topbar"><button class="icon-btn t-music">캐럴 켜기</button><button class="icon-btn t-sound">효과음 끄기</button></div>
   <h2 class="posebig script" id="pose-title">hello winter</h2>
@@ -207,6 +237,7 @@ input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:1px soli
   <div class="tiles" id="tiles"></div>
   <div class="btnrow">
     <button class="pill" id="b-out">부스 밖으로</button>
+    <button class="pill" id="b-reframe">프레임 다시 고르기</button>
     <button class="pill" id="b-hidepose">포즈 예시 숨기기</button>
     <button class="pill" id="b-poses">포즈 미리보기</button>
     <button class="pill" id="b-flip">카메라 전환</button>
@@ -277,7 +308,7 @@ input[type=text]{width:100%;padding:11px 12px;border-radius:10px;border:1px soli
       <label class="pill main">그림 올리기<input type="file" id="f-frame" accept="image/*" hidden></label>
       <button class="pill" id="b-tpl">빈 프레임 받기</button>
     </div>
-    <p class="hint" id="frame-msg" style="text-align:left;max-width:none">빈 프레임을 받아 아이패드로 흰 곳에 그린 뒤 올리면 그 그림이 프레임이 돼요. 회색 칸은 사진으로 덮여요. 아무 그림이나 올려도 크기에 맞춰 바탕으로 깔려요. 사진 자리를 투명하게 비운 PNG는 사진 위에 덮여요.</p>
+    <p class="hint frame-msg" style="text-align:left;max-width:none">빈 프레임을 받아 아이패드로 흰 곳에 그린 뒤 올리면 그 그림이 프레임이 돼요. 회색 칸은 사진으로 덮여요. 아무 그림이나 올려도 크기에 맞춰 바탕으로 깔려요. 사진 자리를 투명하게 비운 PNG는 사진 위에 덮여요.</p>
     <div class="chips" data-key="fit"><span class="chip on" data-v="cover">꽉 채우기</span><span class="chip" data-v="stretch">늘려서 맞추기</span></div>
   </div>
   <div class="panel" data-p="paper">
@@ -795,8 +826,47 @@ $('door').onclick = enterBooth;
 async function enterBooth(e){
   if (e) e.stopPropagation(); actx();
   $('door').classList.add('open'); sfx('curtain'); await sleep(1300);
-  show('s-booth'); setPose(0); drawTiles(); updateShootDesc(); startCam();
+  goFrame();
   setTimeout(() => $('door').classList.remove('open'), 600);
+}
+
+// ---------- 프레임 먼저 고르기 ----------
+const LAYS = [
+  { v:'strip',    n:'한 줄 스트립',   c:'가로 칸 4컷' },
+  { v:'double',   n:'두 줄 인화용',   c:'가로 칸 4컷 x 2' },
+  { v:'card',     n:'2 x 2 카드',     c:'세로 칸 4컷' },
+  { v:'polaroid', n:'폴라로이드 넷',  c:'정사각 4컷' },
+  { v:'feed',     n:'피드 4:5',       c:'스트립 둘, 가로 칸' },
+  { v:'story',    n:'스토리 9:16',    c:'스트립 둘, 가로 칸' },
+];
+const ASPECT = { strip:'1088 / 768', double:'1088 / 768', feed:'1088 / 768', story:'1088 / 768', card:'700 / 934', polaroid:'1 / 1' };
+const layPv = {};
+function layPreview(v){
+  if (layPv[v]) return layPv[v];
+  let src, out;
+  if (v === 'polaroid') {
+    src = mk(540, 675); const x = src.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, 540, 675);
+    [[148, 172, -6], [392, 190, 5], [152, 490, 4], [390, 505, -5]].forEach(([cx, cy, d]) => { x.save(); x.translate(cx, cy); x.rotate(d * Math.PI / 180);
+      x.fillStyle = '#ffffff'; x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 8; x.fillRect(-110, -132, 220, 264); x.shadowColor = 'transparent';
+      x.fillStyle = '#e4e4e4'; x.fillRect(-97, -119, 194, 194); x.restore(); });
+  } else if (v === 'double') {
+    const a = makeTemplate('strip'); src = mk(2400, 3600); const x = src.getContext('2d'); x.drawImage(a, 0, 0); x.drawImage(a, 1200, 0); free(a);
+  } else src = makeTemplate(v);
+  const k = 240 / src.height; out = mk(Math.round(src.width * k), 240);
+  const x = out.getContext('2d'); x.drawImage(src, 0, 0, out.width, out.height); free(src);
+  layPv[v] = out.toDataURL('image/png'); free(out); return layPv[v];
+}
+function renderLayGrid(){
+  const g = $('laygrid'); g.innerHTML = '';
+  LAYS.forEach(L => { const b = document.createElement('button'); b.className = 'lay' + (S.layout === L.v ? ' on' : ''); b.dataset.v = L.v;
+    b.innerHTML = '<span class="pv"><img src="' + layPreview(L.v) + '" alt=""></span><b>' + L.n + '</b><small>' + L.c + '</small>';
+    b.onclick = () => { S.layout = L.v; syncChips(); g.querySelectorAll('.lay').forEach(el => el.classList.toggle('on', el === b)); };
+    g.appendChild(b); });
+}
+function goFrame(){ show('s-frame'); renderLayGrid(); }
+function goBooth(){
+  show('s-booth'); document.querySelector('.screenbox').style.aspectRatio = ASPECT[S.layout] || '4 / 3';
+  roundItems = []; setPose(0); drawTiles(); updateShootDesc(); startCam();
 }
 $('f-lobby').onchange = async e => { if (!e.target.files.length) return; const got = await filesToPool(e.target.files); e.target.value = ''; picks = got.slice(0, 8).map(i => i.id); goPick(); };
 
@@ -854,6 +924,10 @@ async function runRound(demo){
 $('b-shoot').onclick = () => { actx(); runRound(false); };
 $('b-demo').onclick = () => { actx(); runRound(true); };
 $('b-out').onclick = () => { abort = true; stopCam(); show('s-lobby'); };
+$('b-reframe').onclick = () => { abort = true; stopCam(); goFrame(); };
+$('b-go').onclick = () => { actx(); goBooth(); };
+$('b-frame-out').onclick = () => show('s-lobby');
+$('f-frame-photos').onchange = async e => { if (!e.target.files.length) return; const got = await filesToPool(e.target.files); e.target.value = ''; picks = got.slice(0, 8).map(i => i.id); goPick(); };
 $('b-flip').onclick = async () => { if (busy) return; S.facing = S.facing === 'user' ? 'environment' : 'user'; await startCam(); };
 $('b-hidepose').onclick = () => { S.hidePose = !S.hidePose; $('posebar').classList.toggle('hide', S.hidePose); $('b-hidepose').textContent = S.hidePose ? '포즈 예시 보기' : '포즈 예시 숨기기'; };
 $('b-poses').onclick = () => {
@@ -879,7 +953,7 @@ function renderPick(){
 $('b-auto').onclick = () => { const src = (roundItems.length ? roundItems : pool).slice(-8); const pick = src.length >= 8 ? src : src.slice(0, 4); picks = (pick.length ? pick : pool.slice(-4)).map(i => i.id); renderPick(); };
 $('b-clear').onclick = () => { picks = []; renderPick(); };
 $('f-pick').onchange = async e => { if (!e.target.files.length) return; const got = await filesToPool(e.target.files); e.target.value = ''; got.forEach(i => { if (picks.length < 8) picks.push(i.id); }); renderPick(); };
-$('b-more').onclick = () => { show('s-booth'); roundItems = []; setPose(0); drawTiles(); updateShootDesc(); startCam(); };
+$('b-more').onclick = () => goBooth();
 $('b-print').onclick = goPrint;
 
 // ---------- 인화 ----------
@@ -1011,7 +1085,7 @@ $('tabs').addEventListener('click', e => { const t = e.target.dataset.t; if (!t)
   $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.p === t)); });
 (function buildChoiceChips(){
-  Object.entries(FRAMES).forEach(([k, F]) => { const c = document.createElement('span'); c.className = 'chip' + (k === S.frame ? ' on' : ''); c.dataset.v = k; c.textContent = F.name; $('frame-box').appendChild(c); });
+  Object.entries(FRAMES).forEach(([k, F]) => { const c = document.createElement('span'); c.className = 'chip' + (k === S.frame ? ' on' : ''); c.dataset.v = k; c.textContent = F.name; $('frame-box').appendChild(c); $('frame-box2').appendChild(c.cloneNode(true)); });
   Object.entries(PAPERS).forEach(([k, n]) => { const c = document.createElement('span'); c.className = 'chip' + (k === S.paper ? ' on' : ''); c.dataset.v = k; c.textContent = n; $('paper-box').appendChild(c); });
 })();
 document.querySelectorAll('.chips[data-key]').forEach(box => box.addEventListener('click', e => {
@@ -1020,6 +1094,7 @@ document.querySelectorAll('.chips[data-key]').forEach(box => box.addEventListene
   const k = box.dataset.key, v = c.dataset.v; S[k] = (k === 'shots' || k === 'gap') ? +v : v;
   if (k === 'shots' || k === 'gap') { roundItems = []; setPose(0); drawTiles(); updateShootDesc(); return; }
   if (k === 'layout' || k === 'paper') { stickers.forEach(st => st.x = Math.max(.05, Math.min(.95, st.x))); }
+  syncChips();
   if ($('s-studio').classList.contains('on')) scheduleBase();
 }));
 $('msg-box').addEventListener('click', e => { const c = e.target.closest('.chip'); if (!c) return; $('t-msg').value = c.dataset.m; scheduleBase(); });
@@ -1031,7 +1106,7 @@ function syncChips(){
     box.querySelectorAll('.chip').forEach(el => el.classList.toggle('on', el.dataset.v === v)); });
 }
 const SLOT_NAME = { strip:'한 줄 스트립(두 줄 인화용도 같이)', card:'2 x 2 카드', paper:'피드, 스토리, 폴라로이드 배경지' };
-$('f-frame').onchange = e => {
+const onFrameFile = e => {
   const f = e.target.files[0]; if (!f) return; e.target.value = '';
   const img = new Image();
   img.onload = () => {
@@ -1048,11 +1123,15 @@ $('f-frame').onchange = e => {
     if (lay && slotFor(S.layout) !== slot) S.layout = lay;
     else if (lay && slot === 'paper' && S.layout !== lay && S.layout !== 'polaroid') S.layout = lay;
     syncChips();
-    $('frame-msg').textContent = SLOT_NAME[slot] + '에 넣었어요. ' + (CUSTOM[slot].alpha ? '투명한 곳으로 사진이 보이게 위에 덮었어요.' : '그림을 바탕으로 깔고 사진을 위에 놓았어요.') + ' 다른 배치용 그림도 따로 올릴 수 있어요.';
+    const msg = SLOT_NAME[slot] + '에 넣었어요. ' + (CUSTOM[slot].alpha ? '투명한 곳으로 사진이 보이게 위에 덮었어요.' : '그림을 바탕으로 깔고 사진을 위에 놓았어요.') + ' 다른 배치용 그림도 따로 올릴 수 있어요.';
+    document.querySelectorAll('.frame-msg').forEach(el => el.textContent = msg);
+    if ($('s-frame').classList.contains('on')) renderLayGrid();
     if ($('s-studio').classList.contains('on')) scheduleBase();
   };
   img.src = URL.createObjectURL(f);
 };
+$('f-frame').onchange = onFrameFile; $('f-frame2').onchange = onFrameFile;
+$('b-tpl2').onclick = () => $('b-tpl').click();
 $('b-tpl').onclick = () => {
   const kind = S.layout === 'card' ? 'card' : S.layout === 'story' ? 'story' : (S.layout === 'feed' || S.layout === 'polaroid') ? 'feed' : 'strip';
   const cv = makeTemplate(kind);
