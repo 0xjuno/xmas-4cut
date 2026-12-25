@@ -759,23 +759,47 @@ function hasAlpha(cv){
   free(t); return n > 64 * 64 * .03;
 }
 const POLA = [[590, 690, -6], [1570, 760, 5], [610, 1900, 4], [1560, 1960, -5]];
+// 사진 칸 위치(빈 프레임 기준 좌표): [가운데 x, 가운데 y, 너비, 높이, 기울기, 이름]
+function holesOf(kind){
+  if (isSheet(kind)) return SHEETS[kind].cells.map(([cx, cy, w, h], i) => [cx + w / 2, cy + h / 2, w, h, 0, '사진 ' + (i + 1)]);
+  if (kind === 'feed') return [[640, 1350, 770, 2310, -4, '스트립 1'], [1520, 1350, 770, 2310, 3.5, '스트립 2']];
+  if (kind === 'story') return [[1430, 2000, 950, 2850, 7, '스트립 2'], [960, 1900, 1000, 3000, -3, '스트립 1']];
+  return POLA.map(([cx, cy, d], i) => [cx, cy, 880, 1056, d, '폴라로이드 ' + (i + 1)]);
+}
 function makeTemplate(kind){
   const [W, H] = sizeOf(kind), cv = mk(W, H), x = cv.getContext('2d');
   x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
-  const hole = (cx, cy, w, h, label, deg) => {
+  holesOf(kind).forEach(([cx, cy, w, h, deg, label]) => {
     x.save(); x.translate(cx, cy); x.rotate((deg || 0) * Math.PI / 180);
     x.fillStyle = '#ededed'; x.fillRect(-w / 2, -h / 2, w, h);
     x.setLineDash([22, 14]); x.lineWidth = 5; x.strokeStyle = '#b4b4b4'; x.strokeRect(-w / 2, -h / 2, w, h); x.setLineDash([]);
     const s = Math.min(w, h); x.fillStyle = '#9c9c9c'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.font = '700 ' + Math.round(s * .085) + 'px "Gowun Batang", sans-serif'; x.fillText(label, 0, -s * .06);
-    x.font = Math.round(s * .05) + 'px "Gowun Batang", sans-serif'; x.fillText('여기는 사진으로 덮여요', 0, s * .07);
+    x.font = Math.round(s * .05) + 'px "Gowun Batang", sans-serif'; x.fillText('사진이 들어가요, 위에 그려도 보여요', 0, s * .07);
     x.restore();
-  };
-  if (isSheet(kind)) SHEETS[kind].cells.forEach(([cx, cy, w, h], i) => hole(cx + w / 2, cy + h / 2, w, h, '사진 ' + (i + 1)));
-  else if (kind === 'feed') { hole(640, 1350, 770, 2310, '스트립 1', -4); hole(1520, 1350, 770, 2310, '스트립 2', 3.5); }
-  else if (kind === 'story') { hole(1430, 2000, 950, 2850, '스트립 2', 7); hole(960, 1900, 1000, 3000, '스트립 1', -3); }
-  else POLA.forEach(([cx, cy, d], i) => hole(cx, cy, 880, 1056, '폴라로이드 ' + (i + 1), d));
+  });
   return cv;
+}
+// 빈 프레임 위에 그린 그림: 사진 칸 안의 회색 바탕, 점선, 안내 글씨만 투명하게 지운다.
+// 그 위에 그린 선과 색은 남아서 사진 위로 올라간다(회색 펜은 같이 지워질 수 있음)
+function keyHoles(cv, kind){
+  const [TW, TH] = sizeOf(kind), W = cv.width, H = cv.height, sx = W / TW, sy = H / TH, x = cv.getContext('2d'); let n = 0;
+  holesOf(kind).forEach(([cx, cy, w, h, deg]) => {
+    const a = (deg || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), hw = w / 2 + 6, hh = h / 2 + 6;
+    const ex = Math.abs(hw * c) + Math.abs(hh * s), ey = Math.abs(hw * s) + Math.abs(hh * c);
+    const x0 = Math.max(0, Math.floor((cx - ex) * sx)), x1 = Math.min(W, Math.ceil((cx + ex) * sx));
+    const y0 = Math.max(0, Math.floor((cy - ey) * sy)), y1 = Math.min(H, Math.ceil((cy + ey) * sy));
+    if (x1 <= x0 || y1 <= y0) return;
+    const im = x.getImageData(x0, y0, x1 - x0, y1 - y0), d = im.data, bw = x1 - x0;
+    for (let py = y0; py < y1; py++) for (let px = x0; px < x1; px++) {
+      const tx = (px + .5) / sx - cx, ty = (py + .5) / sy - cy, u = tx * c + ty * s, v = -tx * s + ty * c;
+      if (Math.abs(u) > hw || Math.abs(v) > hh) continue;
+      const i = ((py - y0) * bw + (px - x0)) * 4, r = d[i], g = d[i + 1], b = d[i + 2], hi = Math.max(r, g, b), lo = Math.min(r, g, b);
+      if (hi - lo <= 16 && lo >= 135 && hi <= 247) { d[i + 3] = 0; n++; }
+    }
+    x.putImageData(im, x0, y0);
+  });
+  return n;
 }
 
 // ---------- 무늬 ----------
@@ -1098,8 +1122,10 @@ function renderSheet(kind, imgs){
   D.cells.forEach(([dx, dy, cw, ch], i) => { const it = imgs[i % imgs.length];
     x.drawImage(filtered(it, cw, ch), dx, dy); if (stampOn()) dateStamp(x, dx, dy, cw, ch);
     x.strokeStyle = 'rgba(0,0,0,.14)'; x.lineWidth = u; x.strokeRect(dx + .5, dy + .5, cw - 1, ch - 1); });
+  const C = CUSTOM[kind], over = S.frame === 'custom' && C && C.alpha;
+  if (over && C.keyed) drawFit(x, C, D.W, D.H); // 빈 프레임에 그린 그림은 사진 위, 글씨 아래
   caption(x, 0, D.capY, D.W, D.H - D.capY, F.plate ? '#2a2420' : F.ink, u, F.plate || null);
-  const C = CUSTOM[kind]; if (S.frame === 'custom' && C && C.alpha) drawFit(x, C, D.W, D.H);
+  if (over && !C.keyed) drawFit(x, C, D.W, D.H);
   return cv;
 }
 function placeStrip(x, s, cx, cy, w, deg){
@@ -1272,11 +1298,14 @@ const onFrameFile = async e => {
   catch (err) { URL.revokeObjectURL(img.src); alert('그림이 너무 커요. 크기를 줄여서 올려 주세요.'); return; }
   URL.revokeObjectURL(img.src);
   if (CUSTOM[kind]) free(CUSTOM[kind].cv);
-  CUSTOM[kind] = { cv, alpha:hasAlpha(cv), tpl };
+  let alpha = hasAlpha(cv), keyed = false;
+  // 빈 프레임 비율로 그린 불투명한 그림은 사진 칸의 회색만 지워서 사진 위에 덮는다
+  if (tpl && !alpha) { try { keyed = keyHoles(cv, kind) > 0; alpha = keyed; } catch (err) { keyed = false; } }
+  CUSTOM[kind] = { cv, alpha, tpl, keyed };
   if (isSheet(kind)) S.frame = 'custom'; else S.paper = 'custom';
   if (kindOf(S.layout) !== kind) setLayout(kind);
   syncChips();
-  const msg = KIND_NAME[kind] + '에 넣었어요. ' + (CUSTOM[kind].alpha ? '투명한 곳으로 사진이 보이게 위에 덮었어요.' : '그림을 바탕으로 깔고 사진을 위에 놓았어요.') + ' 다른 배치용 그림도 따로 올릴 수 있어요.';
+  const msg = KIND_NAME[kind] + '에 넣었어요. ' + (CUSTOM[kind].keyed ? '회색 칸에는 사진이 들어가고, 그 위에 그린 그림은 사진 위로 보여요.' : CUSTOM[kind].alpha ? '투명한 곳으로 사진이 보이게 위에 덮었어요.' : '그림을 바탕으로 깔고 사진을 위에 놓았어요.') + ' 다른 배치용 그림도 따로 올릴 수 있어요.';
   document.querySelectorAll('.frame-msg').forEach(el => el.textContent = msg);
   if ($('s-frame').classList.contains('on')) renderLayGrid();
   scheduleBase();
