@@ -1170,10 +1170,13 @@ function scheduleBase(){
     try { ok = buildBase(); if (ok) drawView(); } finally { if (ok) $('vbusy').classList.add('hide'); }
   }), 60);
 }
-function drawStickers(x, W, H, showSel){
+// 스티커 잡는 범위: 화면 기준 반지름 최소 GRAB_MIN px. 작은 스티커도 손가락으로 잡히게
+const GRAB_MIN = 36;
+function grabR(st, W){ return Math.max(st.s * W * .6, GRAB_MIN); }
+function drawStickers(x, W, H, showSel, ringMin){
   stickers.forEach((st, i) => {
     stickerDraw(st.type, x, st.x * W, st.y * H, st.s * W, st.r);
-    if (showSel && i === sel) { x.save(); x.strokeStyle = '#f2c14e'; x.lineWidth = Math.max(2, W / 300); x.setLineDash([W / 80, W / 120]); x.beginPath(); x.arc(st.x * W, st.y * H, st.s * W * .62, 0, Math.PI * 2); x.stroke(); x.restore(); }
+    if (showSel && i === sel) { x.save(); x.strokeStyle = '#f2c14e'; x.lineWidth = Math.max(2, W / 300); x.setLineDash([W / 80, W / 120]); x.beginPath(); x.arc(st.x * W, st.y * H, Math.max(st.s * W * .62, ringMin || 0), 0, Math.PI * 2); x.stroke(); x.restore(); }
   });
 }
 function fitView(){
@@ -1185,7 +1188,8 @@ function drawView(){
   if (!pv || !base || !base.width) return; const v = $('view');
   if (v.width !== pv.width || v.height !== pv.height) { v.width = pv.width; v.height = pv.height; }
   fitView();
-  const x = v.getContext('2d'); x.drawImage(pv, 0, 0); drawStickers(x, v.width, v.height, true);
+  const cssW = v.getBoundingClientRect().width || v.width;
+  const x = v.getContext('2d'); x.drawImage(pv, 0, 0); drawStickers(x, v.width, v.height, true, GRAB_MIN * v.width / cssW);
   $('stkbar').classList.toggle('hide', sel < 0);
 }
 window.addEventListener('resize', fitView);
@@ -1199,7 +1203,10 @@ $('view').addEventListener('pointerdown', e => {
   if (ptrs.size === 2 && sel >= 0) { const [a, b] = [...ptrs.values()]; const d = Math.hypot((a.x - b.x) * a.r.width, (a.y - b.y) * a.r.height);
     if (d >= 1) pinch = { d, ang:Math.atan2((b.y - a.y) * a.r.height, (b.x - a.x) * a.r.width), s:stickers[sel].s, rot:stickers[sel].r }; drag = null; return; }
   const W = p.r.width, H = p.r.height; let hit = -1;
-  for (let i = stickers.length - 1; i >= 0; i--) { const st = stickers[i]; if (Math.hypot((p.x - st.x) * W, (p.y - st.y) * H) < st.s * W * .6) { hit = i; break; } }
+  const far = st => Math.hypot((p.x - st.x) * W, (p.y - st.y) * H);
+  // 이미 고른 스티커는 노란 원보다 조금 밖을 눌러도 그대로 잡는다
+  if (sel >= 0 && stickers[sel] && far(stickers[sel]) < grabR(stickers[sel], W) * 1.25) hit = sel;
+  else for (let i = stickers.length - 1; i >= 0; i--) { if (far(stickers[i]) < grabR(stickers[i], W)) { hit = i; break; } }
   sel = hit; if (hit >= 0) drag = { dx:p.x - stickers[hit].x, dy:p.y - stickers[hit].y }; drawView();
 });
 $('view').addEventListener('pointermove', e => {
